@@ -1,0 +1,56 @@
+{
+  "id": "./?app=dcesd1-sim-monitor",
+  "name": "Denton County ESD 1 Sim Monitor",
+  "short_name": "ESD1 Sim",
+  "description": "Paramedic cardiac monitor simulator: 200 instructor scenarios, 540 practice scenarios and the ECG Study Guide, built on the 2026 BEST EMS Protocols.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#141a26",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "icons/dcsim-48.png",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/dcsim-96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/dcsim-144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/dcsim-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/dcsim-256.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/dcsim-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/dcsim-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

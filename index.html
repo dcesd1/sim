@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>DCESD1 Sim Monitor</title>
+<meta name="claude:search" content="A cardiac monitor simulator for paramedic training. One screen shows a live ECG, SpO2 pleth, waveform capnography, NIBP, defibrillation, pacing and 12-lead views while an instructor drives the vitals from a phone and works through a built-in bank of 200 EMS scenarios. Similar to a LIFEPAK-style training monitor or rhythm generator app.">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest?v=2">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/dcsim-fav-64.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/dcsim-fav-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/dcsim-192.png">
+<link rel="apple-touch-icon" href="icons/dcsim-apple-180.png">
+<style>
+:root{--bg:#000;--ink:#ffffff;--mut:#7f8b94;--line:#1f272d;--ecg:#3dff6e;--spo2:#38d6ff;--co2:#ffd23d;--bp:#f2f2f2;--red:#ff3b3b;--pan:#0c1114;--pan2:#141b20;--acc:#0a5bd3;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:var(--pan2);border:1px solid #2a343b;border-radius:8px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(1.4)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:#0b1013;border:1px solid #2a343b;border-radius:8px;min-height:44px;padding:0 10px}
+.hide{display:none!important}
+body.lp15 #b15,body.lp15 #bLive,body.lp15 #tl15,body.lp15 #cLive{display:none!important}
+.lp15n{background:#3a2a00;border:1px solid #a07a00;border-radius:8px;padding:8px 10px;margin:8px 0;color:#fff}
+.lay2{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:6px 8px}.lay2 small{font-size:11px;font-weight:400;opacity:.85;margin-top:2px}
+.lnote{font-size:13px;color:#cfd8de;margin-top:6px;line-height:1.35}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<style>
+#home{position:fixed;inset:0;overflow:auto;background:#05080a;padding:max(18px,env(safe-area-inset-top)) 18px 24px}
+#home .wrap{max-width:980px;margin:0 auto}
+#home header{display:flex;gap:14px;align-items:center;margin:4px 0 18px}
+#home header img{height:72px;width:auto;aspect-ratio:auto;object-fit:contain;flex:none}
+#home h1{font-size:30px;line-height:1.05;margin:0}
+#home h1 small{display:block;font-size:14px;font-weight:500;color:var(--mut);margin-top:4px}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.role{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.role h2{margin:0;font-size:20px}.role p{margin:0;color:var(--mut);font-size:14px}
+.role .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.role button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;flex:1}
+.role input{flex:1;text-transform:uppercase;letter-spacing:.2em;font-weight:700;text-align:center;max-width:150px}
+.how{color:var(--mut);font-size:14px;margin-top:16px}
+.how b{color:var(--ink)}
+</style>
+<section id="home">
+ <div class="wrap">
+  <header><img src="icons/dcesd1-logo.png" alt="Denton County ESD 1 patch" width="69" height="72"><h1>Denton County ESD 1<small>Sim Monitor · Paramedic Scenario Trainer · 2026 BEST EMS Protocols</small></h1></header>
+  <div class="roles">
+   <div class="role"><h2>Monitor</h2><p>Run this on the tablet, laptop or TV the crew is looking at. It shows a room code for your phone.</p><div class="row"><button class="go" id="goMon">Start Monitor</button></div></div>
+   <div class="role"><h2>Instructor Controls</h2><p>Run this on your phone. Enter the code on the monitor, then pick a scenario and drive the vitals.</p><div class="row"><input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off" inputmode="text"><button class="go" id="goIns">Connect</button></div></div>
+   <div class="role"><h2>Student Controls</h2><p>Hand this to the student running the monitor. Enter the code on the monitor to get its buttons (defib, pacer, CPR, 12/15-lead, NIBP) on their phone.</p><div class="row"><input id="codeStu" maxlength="4" placeholder="CODE" autocomplete="off" inputmode="text"><button class="go" id="goStu">Connect</button></div></div>
+   <div class="role"><h2>Solo Screen</h2><p>Monitor and instructor controls on one device. The controls hide in a drawer, which is good for one laptop or a quick look.</p><div class="row"><button class="go" id="goSolo">Open Solo</button></div></div>
+   <div class="role"><h2>Scenario Bank</h2><p>Browse, search and print all 200 scenarios. Each one lists the BEST treatment and protocol page numbers.</p><div class="row"><button class="go" id="goBank">Open Bank</button></div></div>
+  </div>
+  <p class="how"><b>Linking:</b> the phone and the monitor connect peer-to-peer using the room code. Both devices need internet to connect; once the app is installed it opens with no signal, and solo mode works fully offline. If they can't connect, use solo mode.</p>
+  <p class="how"><span id="homeVer"></span> · <button id="homeHist" style="min-height:36px">Version History</button></p>
+ </div>
+</section>
+
+<!-- ============ MONITOR ============ -->
+<style>
+#mon{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;background:#000;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#mon .top{display:flex;align-items:center;gap:12px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden}
+#mon .top b{color:var(--ink)}#mon .top .sp{flex:1 1 0}#mon .top>*{flex:none}#mScen,#mCpr,#mAlarm,#mPace{flex:0 1 auto!important;min-width:0;overflow:hidden;text-overflow:ellipsis}#mon .top .sp{flex:1 1 0!important;min-width:4px}#mon .top{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}@media(max-width:560px){#mScen,#mClock,#mon .top>b{display:none}#mon .top{gap:8px;font-size:13px}#roomBig{letter-spacing:.08em;padding:3px 6px}}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;display:inline-block;margin-right:6px}.dot.on{background:#3dff6e}.dot.wait{background:#ffb300}
+#roomBig{font-size:15px;color:#fff;letter-spacing:.18em;font-weight:800;background:#1b2328;padding:3px 10px;border-radius:6px}
+.mid{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,24%);min-height:0}
+.waves{display:grid;grid-template-rows:2.1fr 1fr 1fr;min-height:0;border-right:1px solid var(--line)}
+.wv{position:relative;min-height:0;border-bottom:1px solid var(--line)}
+.wv canvas{position:absolute;inset:0;width:100%;height:100%}
+.wv .lab{position:absolute;left:8px;top:4px;font-size:13px;font-weight:700;z-index:2;pointer-events:none}
+.wv .lab2{position:absolute;right:8px;top:4px;font-size:12px;color:var(--mut);z-index:2}
+.tiles{display:grid;grid-template-rows:1.3fr 1fr 1fr 1fr;min-height:0}
+.tile{border-bottom:1px solid var(--line);padding:6px 10px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
+.tile .k{font-size:13px;font-weight:700;position:absolute;top:5px;left:10px}
+.tile .u{font-size:12px;color:var(--mut);position:absolute;top:6px;right:10px}
+.tile .v{font-size:clamp(34px,7.4vh,92px);font-weight:700;line-height:1;text-align:right;font-variant-numeric:tabular-nums;margin-top:10px}
+.tile .s{font-size:13px;color:var(--mut);text-align:right;white-space:nowrap}
+#tHR{color:var(--ecg)}#tSp{color:var(--spo2)}#tCo{color:var(--co2)}#tBp{color:var(--bp)}
+#tBp .v{font-size:clamp(26px,5.4vh,64px);white-space:nowrap}
+.bar{display:flex;gap:6px;padding:6px;border-top:1px solid var(--line);overflow-x:auto;background:#05080a}
+.bar button{flex:none;min-width:64px;font-weight:700;font-size:14px;padding:0 10px;background:#11181c}
+.bar .grp{display:flex;flex:none;gap:4px;align-items:center;padding:0 6px;border-right:1px solid var(--line)}
+.bar .grp:last-child{border:0}
+.bar .val{min-width:60px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+#bCharge{background:#5a3b00;border-color:#a06b00}#bShock{background:#5a0f0f;border-color:#b52020}
+#bShock.ready{background:var(--red);color:#fff;animation:fl 0.6s infinite alternate}
+@keyframes fl{to{filter:brightness(1.6)}}
+#bSync.on,#bPace.on,#bAuto.on,#bSnd.on{background:#0a3f8f;border-color:#3d8bff}
+.banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#1b2328;border:1px solid #3d8bff;color:#fff;padding:6px 14px;border-radius:8px;font-weight:800;z-index:5;font-size:16px;white-space:nowrap}
+#waves #ovl{top:auto;right:auto;bottom:8px;left:8px;z-index:8;font-size:clamp(14px,2.2vh,22px);padding:6px 12px;max-width:min(46%,420px);box-shadow:0 2px 14px rgba(0,0,0,.7)}
+#mon.touch #waves #ovl{left:auto;right:8px}
+#ovl{position:absolute;right:12px;top:42px;z-index:6;background:#fff;color:#000;font-weight:800;font-size:clamp(18px,3vh,30px);padding:10px 16px;border-radius:10px;box-shadow:0 4px 30px rgba(0,0,0,.6);max-width:46vw}
+#codeCard{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.86);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#codeCard .menu{max-width:560px;margin:0 auto;background:#0c1114;border:1px solid #2a343b;border-radius:16px;padding:6px 16px 16px}
+#codeCard .mh{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);position:sticky;top:-12px;background:#0c1114;z-index:1}
+#codeCard .mh b{font-size:20px}
+#codeCard .ms{padding:12px 0;border-bottom:1px solid var(--line)}#codeCard .ms:last-child{border:0}
+#codeCard .ml{font-size:13px;font-weight:700;color:#ffffff;margin-bottom:8px}
+#codeCard .code{text-align:center}
+#codeCard .c{font-size:clamp(44px,13vw,96px);font-weight:900;letter-spacing:.18em;color:#fff;line-height:1.1}
+#codeCard p{color:var(--mut);margin:4px 0;font-size:14px}
+#codeCard .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#codeCard .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px}
+#codeCard button{width:100%;min-height:48px;font-weight:700}
+#codeCard .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#codeCard .mh button{width:auto;min-width:88px}
+/* touchscreen layout */
+#mon.touch{grid-template-columns:minmax(0,1fr) minmax(150px,17%);grid-template-rows:auto minmax(0,1fr)}
+#mon.touch .top{grid-column:1/-1}
+#mon.touch .mid{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:6px;padding:6px}
+#mon.touch .tiles{order:-1;grid-template-rows:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#mon.touch .tile{border:2px solid currentColor;border-radius:12px;min-height:118px;background:#070a0c}
+#mon.touch .tile .v{font-size:clamp(38px,5.4vw,84px)}#mon.touch #tBp .v{font-size:clamp(26px,3.6vw,56px)}
+#mon.touch .waves{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#mon.touch .bar{flex-direction:column;overflow-x:hidden;overflow-y:auto;border-top:0;border-left:1px solid var(--line);padding:8px}
+#mon.touch .bar .grp{display:grid;grid-template-columns:1fr 1fr;border-right:0;border-bottom:1px solid var(--line);padding:6px 0;gap:6px}
+#mon.touch .bar .grp .val{grid-column:1/-1;order:-1;text-align:center}
+#mon.touch #bCharge,#mon.touch #bShock,#mon.touch #bPace{grid-column:1/-1}
+#mon.touch .bar .grp:last-child{border:0}
+#mon.touch .bar button{min-height:46px;border-radius:12px;width:100%;font-size:14px;padding:0 6px;min-width:0}
+#mon.touch #bShock,#mon.touch #bCharge{min-height:58px;font-size:18px}
+#mon.touch .bar .val{font-size:17px;padding:0}
+#mon.touch~#fab{right:auto;left:14px}
+@media (max-width:700px) and (orientation:portrait){
+ #mon.touch{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
+ #mon.touch .bar{flex-direction:row;overflow-x:auto;border-left:0;border-top:1px solid var(--line)}
+ #mon.touch .bar .grp{display:flex;flex-direction:row;border-bottom:0;border-right:1px solid var(--line);padding:0 6px}
+ #mon.touch .bar .grp .val{order:0}
+ #mon.touch .bar button{width:auto;min-height:48px}
+ #mon.touch .tile{min-height:84px}#mon.touch .tile .v{font-size:30px}#mon.touch #tBp .v{font-size:20px}
+}
+
+@media (max-width:700px) and (orientation:portrait){
+ .mid{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+ .waves{border-right:0}
+ .tiles{grid-template-rows:none;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .tile .v{font-size:30px}#tBp .v{font-size:20px}.tile{padding:4px 6px;min-height:78px}.tile .k{left:6px}.tile .u{display:none}
+}
+</style>
+<section id="mon" class="hide">
+ <div class="top"><span class="dot" id="mDot"></span><b>ESD1 SIM</b><span id="mScen"></span><span class="sp"></span><span id="mPace"></span><span id="mClock"></span><span id="roomBig"></span><button id="mMenu" style="min-height:34px">Menu</button></div>
+ <div class="mid">
+  <div class="waves" id="waves">
+   <div class="wv"><span class="lab" style="color:var(--ecg)" id="leadLab">II</span><span class="lab2" id="ecgInfo">x1.0  25 mm/s</span><canvas id="cEcg" class="wch"></canvas></div>
+   <div class="wv"><span class="lab" style="color:var(--spo2)">SpO2 Pleth</span><canvas id="cSp" class="wch"></canvas></div>
+   <div class="wv"><span class="lab" style="color:var(--co2)">CO2 mmHg</span><span class="lab2">12.5 mm/s</span><canvas id="cCo" class="wch"></canvas></div>
+  </div>
+  <div class="tiles">
+   <div class="tile" id="tHR"><span class="k">HR</span><span class="u">bpm</span><div class="v" id="vHR">---</div><div class="s" id="sHR"></div></div>
+   <div class="tile" id="tSp"><span class="k">SpO2</span><span class="u">%</span><div class="v" id="vSp">---</div><div class="s" id="sSp"></div></div>
+   <div class="tile" id="tCo"><span class="k">CO2</span><span class="u">mmHg</span><div class="v" id="vCo">---</div><div class="s" id="sCo">RR ---</div></div>
+   <div class="tile" id="tBp"><span class="k">NIBP</span><span class="u">mmHg</span><div class="v" id="vBp">---/---</div><div class="s" id="sBp">press NIBP</div></div>
+  </div>
+ </div>
+ <div class="bar" id="mBar">
+  <div class="grp"><button id="bEm">−</button><span class="val" id="vJ">360 J</span><button id="bEp">+</button><button id="bCharge">Charge</button><button id="bShock">Shock</button><button id="bSync">Sync</button><button id="bDis">Disarm</button></div>
+  <div class="grp"><button id="bPace">Pacer</button><button id="bRm">Rate−</button><span class="val" id="vRate">80 ppm</span><button id="bRp">Rate+</button><button id="bMm">mA−</button><span class="val" id="vMa">0 mA</span><button id="bMp">mA+</button></div>
+  <div class="grp"><button id="b12">12-Lead</button><button id="b15">15-Lead</button><button id="bLive">Live 12/15</button><button id="bNibp">NIBP</button><button id="bAuto">Auto 5m</button><button id="bAuto10">Auto 10m</button><button id="bLead">Lead</button><button id="bSnd" class="on">Beep</button></div>
+ </div>
+ <div id="ovl" class="hide"></div>
+ <div id="codeCard" class="hide"><div class="menu">
+  <div class="mh"><b>Menu <span id="menuVer" style="font-size:13px;color:var(--mut);font-weight:600"></span></b><button id="ccClose">Close</button></div>
+  <section class="ms code"><div class="ml">Room code</div><div class="c" id="codeBig">----</div><p id="codeStat">Waiting for instructor…</p><p>Enter this code on the instructor or student phone. A new code is made automatically each day.</p><button id="newCode" style="margin-top:10px">New room code</button></section>
+  <section class="ms"><div class="ml">Screen layout</div><div class="seg"><button id="layClassic" class="lay2">Classic<small>Similar to LIFEPAK 15</small></button><button id="layTouch" class="lay2">Touchscreen<small>Similar to LIFEPAK 35</small></button></div><div id="layNote" class="lnote"></div><div class="lnote" style="font-size:11px;color:#8a99a3">LIFEPAK is a trademark of Stryker. This training app is not made, endorsed or approved by Stryker; layouts are only similar in features.</div></section>
+  <section class="ms"><div class="ml">Defibrillator mode</div><div class="seg"><button id="modeMan">Manual</button><button id="modeAed">AED</button></div></section>
+  <section class="ms"><div class="ml">Alarms</div><div class="seg"><button id="alOn">On</button><button id="alOff">Off</button></div></section>
+  <section class="ms"><div class="ml">Tools</div><div class="grid2"><button id="mTrends">Trends &amp; events</button><button id="cprReset">Reset CPR timer</button><button id="ccSolo">Instructor controls here</button><button id="mHist">Version History</button><button id="mHome">Exit to home</button></div></section>
+ </div></div>
+</section>
+
+<!-- ============ 12-LEAD ============ -->
+<style>
+#tl{position:fixed;inset:0;z-index:48;background:#fff;color:#111;display:flex;flex-direction:column}
+#tl .h{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid #ddd;flex-wrap:wrap;color:#111}
+#tl .h b{font-size:16px}#tl .h .sp{flex:1}
+#tl .h button{background:#f2f2f2;color:#111;border-color:#ccc}
+#tl .rd{font-weight:800;font-size:15px;padding:0 10px 6px;color:#111}
+#tl .tlwrap{flex:1;display:flex;min-height:0}
+#tl .pv{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;min-width:0}
+#tl canvas{display:block;width:100%;min-width:900px}
+#tl.teach canvas{min-width:0}
+#tlTeach.on{background:#0a5bd3!important;color:#fff!important;border-color:#0a5bd3!important}
+#tlPanel{width:min(38%,560px);flex:none;overflow-y:auto;-webkit-overflow-scrolling:touch;border-left:2px solid #ddd;padding:12px 16px 24px;color:#111;font-size:clamp(15px,1.45vw,21px);line-height:1.4}
+#tlPanel h2{font-size:clamp(20px,2vw,30px);margin:0 0 6px;color:#111}
+#tlPanel h3{font-size:clamp(14px,1.2vw,17px);margin:14px 0 4px;color:#0a4fb5;text-transform:none}
+#tlPanel ol,#tlPanel ul{margin:4px 0;padding-left:0;list-style:none}#tlPanel li{margin:6px 0;display:flex;gap:8px}
+#tlPanel .num{flex:none;width:1.7em;height:1.7em;border-radius:50%;background:#e00000;color:#fff;font-weight:800;display:grid;place-items:center;font-size:.85em}
+#tlPanel .dot2{flex:none;width:.5em;height:.5em;border-radius:50%;background:#0a4fb5;margin-top:.55em}
+#tlPanel .lds{font-weight:800}
+#tlPanel .ref{font-size:.75em;color:#555;margin-top:12px}
+@media (max-width:900px){#tl .tlwrap{flex-direction:column}#tlPanel{width:auto;border-left:0;border-top:2px solid #ddd;max-height:48%}#tl.teach canvas{min-width:720px}}
+#acq{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#1b2328;border:1px solid #3d8bff;padding:18px 26px;border-radius:12px;font-weight:800;font-size:20px;z-index:30;text-align:center}
+</style>
+<section id="tl" class="hide"><div class="h"><b id="tlT">12-Lead ECG</b><span id="tlInfo"></span><span class="sp"></span><button id="tlTeach">Findings</button><button id="tl15">Show 15-lead</button><button id="tlTx">Transmit</button><button id="tlClose">Close</button></div><div class="rd" id="tlRead"></div><div class="tlwrap"><div class="pv"><canvas id="c12"></canvas></div><aside id="tlPanel" class="hide"></aside></div></section>
+<div id="acq" class="hide"><span>Acquiring 12-lead…</span><div id="acqT" style="font-size:14px;color:#9fb;margin-top:6px"></div></div>
+
+<!-- ============ INSTRUCTOR ============ -->
+<style>
+#ins{position:fixed;inset:0;display:flex;flex-direction:column;background:#070b0d;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#ins.drawer{left:auto;width:min(460px,100%);z-index:30;border-left:1px solid #2a343b;box-shadow:-10px 0 40px rgba(0,0,0,.7)}
+.ih{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.ih b{font-size:16px}.ih .sp{flex:1}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;background:transparent;font-weight:700;color:#fff;border-bottom:3px solid transparent}
+.tabs button.on{color:#fff;border-bottom-color:var(--acc)}
+.pane{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 40px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+.chips button{flex:none;min-height:36px;border-radius:18px;font-size:14px;padding:0 12px}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.sl{list-style:none;margin:0;padding:0}
+.sl li{border-bottom:1px solid var(--line);padding:10px 2px;cursor:pointer}
+.sl li .t{font-weight:700}.sl li .m{font-size:13px;color:var(--mut)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:9px;background:#1b2328;margin-right:4px;color:#fff}
+.det h3{margin:14px 0 4px;font-size:15px;color:#ffffff}
+.det p{margin:4px 0}
+.det .box{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:10px}
+.stl button{display:flex;width:100%;text-align:left;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;padding:8px 10px;min-height:52px;flex-wrap:wrap}
+.stl button.cur{border-color:var(--acc);background:#0b2a55}
+.stl .vt{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.det ol,.det ul{margin:4px 0;padding-left:20px}.det li{margin:3px 0}
+.ctl{display:grid;grid-template-columns:90px minmax(0,1fr) 56px;gap:8px;align-items:center;margin:8px 0}
+.ctl label{font-weight:700;font-size:14px}.ctl input[type=range]{width:100%;min-height:36px;accent-color:var(--acc)}
+.ctl output{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.tg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tg button{min-height:40px;font-size:14px}.tg button.on{background:#0a3f8f;border-color:#3d8bff}
+.row2{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row2>*{flex:1}
+.log{font-size:14px;font-variant-numeric:tabular-nums}.log div{padding:6px 0;border-bottom:1px solid var(--line)}
+.prompt{position:sticky;top:0;z-index:3;background:#0b2a55;border:1px solid var(--acc);border-radius:10px;padding:10px;margin-bottom:10px}
+.prompt .row2 button{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+#fab{position:fixed;right:14px;bottom:76px;z-index:25;background:var(--acc);border-color:var(--acc);color:#fff;font-weight:800;border-radius:24px;padding:0 18px;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+.small{font-size:13px;color:var(--mut)}
+</style>
+<section id="ins" class="hide">
+ <div class="ih"><span class="dot" id="iDot"></span><b id="iTitle">Instructor</b><span class="small" id="iStat">not connected</span><span class="sp"></span><button id="iClose" class="hide">Close</button><button id="iHome">Home</button></div>
+ <div class="tabs"><button data-t="sc" class="on">Scenarios</button><button data-t="live">Live</button><button data-t="log">Log</button></div>
+ <div class="pane" id="pSc"></div>
+ <div class="pane hide" id="pLive"></div>
+ <div class="pane hide" id="pLog"><div class="log" id="logList"><div class="small">Monitor events (shocks, pacing, NIBP, 12-leads) show here.</div></div></div>
+</section>
+<button id="fab" class="hide">Instructor</button>
+
+<!-- ============ BANK ============ -->
+<style>
+#bank{position:fixed;inset:0;overflow:auto;background:#fff;color:#151515;padding:max(14px,env(safe-area-inset-top)) 16px 40px}
+#bank .bw{max-width:1000px;margin:0 auto}
+#bank .bh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:sticky;top:-14px;background:#fff;padding:10px 0;border-bottom:2px solid #111;z-index:2}
+#bank h1{font-size:26px;margin:0;flex:1 1 220px}
+#bank input,#bank select{background:#fff;color:#111;border-color:#bbb}
+#bank button{background:#f2f2f2;color:#111;border-color:#bbb}
+.card{border:1px solid #ccc;border-radius:10px;padding:14px 16px;margin:14px 0;break-inside:avoid;page-break-inside:avoid}
+.card h2{margin:0 0 4px;font-size:19px}
+.card .meta{font-size:13px;color:#555;margin-bottom:6px}
+.card h4{margin:10px 0 3px;font-size:14px;color:#0a4fb5}
+.card p{margin:3px 0}
+.card table{border-collapse:collapse;width:100%;font-size:13px;margin-top:4px}
+.card td,.card th{border:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}
+.card th{background:#f6f6f6}
+.card ol,.card ul{margin:3px 0;padding-left:20px}
+.card .refs{font-size:12px;color:#555}
+#bank .tag{background:#eee;color:#222}
+#bankCount{font-size:14px;color:#555}
+.pcover{display:none}
+@media print{#bank{position:static;overflow:visible;padding:0}#bank .bh{display:none}.card{border-color:#999}html,body{overflow:visible;height:auto}
+.pcover{display:block;break-after:page}.pcover h1{font-size:30px;margin:0 0 4px}.pcover p{margin:4px 0;font-size:13px}
+.pidx{width:100%;border-collapse:collapse;font-size:10.5px;margin-top:10px}.pidx td,.pidx th{border-bottom:1px solid #ddd;padding:2px 4px;text-align:left}
+.pidx-wrap{columns:2;column-gap:18px}}
+</style>
+<section id="bank" class="hide"><div class="bw"><div class="bh"><h1>ESD 1 scenario bank</h1><input id="bq" placeholder="Search scenarios" style="flex:1 1 200px"><select id="bcat"></select><select id="bage"><option value="">All ages</option><option value="adult">Adult</option><option value="peds">Pediatric</option><option value="neo">Neonate</option></select><button id="bPrint">Print</button><button id="bHome">Home</button><span id="bankCount"></span></div><div class="pcover" id="pcover"></div><div id="bankList"></div></div></section>
+
+<style>
+#hist{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.86);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#hist .box{max-width:620px;margin:0 auto;background:#0c1114;border:1px solid #2a343b;border-radius:16px;padding:6px 16px 16px}
+#hist .hh{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+#hist .hh b{font-size:20px}
+#hist .rel{padding:12px 0;border-bottom:1px solid var(--line)}#hist .rel:last-child{border:0}
+#hist .rel h3{margin:0;font-size:16px}#hist .rel h3 span{color:#ffffff;margin-right:6px}
+#hist .rel .d{font-size:13px;color:var(--mut);margin:2px 0 4px}
+#hist .rel ul{margin:4px 0 0;padding-left:20px;font-size:14px}#hist .rel li{margin:3px 0}
+#hist .cur{font-size:12px;font-weight:700;background:var(--acc);color:#fff;border-radius:9px;padding:1px 7px;margin-left:6px;vertical-align:middle}
+</style>
+<section id="hist" class="hide"><div class="box"><div class="hh"><b>Version History</b><button id="histClose">Close</button></div><div id="histList"></div></div></section>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/ecg.js"></script>
+<script src="scenarios/all.js"></script>
+<script src="js/version.js"></script>
+<script src="js/teach.js"></script>
+<script src="js/app.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/channels.js"></script>
+<script src="js/keys15.js"></script>
+<script src="scenarios/practice.js"></script>
+<script src="js/practice.js"></script>
+<script src="js/study.js"></script>
+<script src="js/proto-titles.js"></script>
+<script src="js/proto.js"></script>
+<script src="js/student.js"></script>
+</body>
+</html>
